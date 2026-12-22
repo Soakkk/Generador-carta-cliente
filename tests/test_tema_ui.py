@@ -121,6 +121,43 @@ def test_ayuda_cambia_entre_texto_y_vista_previa(win):
     assert win.lbl_titulo_documento.text() == "Contenido del aviso"
 
 
+def test_pestanas_conservan_datos_y_postal(win, qapp):
+    win.txt_cliente.setText("Cliente de prueba")
+    win.menu_secciones.button(1).click()
+    win.lista_docs.item(0).setCheckState(Qt.Unchecked)
+    n = win.lista_docs.count()
+    assert win.resumen_docs.text() == f"{n - 1} de {n}"
+    win.menu_secciones.button(2).click()
+    for i in [3, 1, 0, 4, 2]:
+        win.tarjetas.button(i).click()
+        assert win._contexto().postal == win.cmb_postal.itemData(i)
+    win.txt_notas.setPlainText("Nota de prueba")
+    win.menu_secciones.button(0).click()
+    qapp.processEvents()
+    assert win.secciones.currentIndex() == 0
+    assert win.txt_cliente.text() == "Cliente de prueba"
+    assert win._contexto().notas == "Nota de prueba"
+    assert win._contexto().postal == "ricardo-elena"
+    assert len(win._contexto().documentos) == n - 1
+
+
+def test_ampliar_y_editar_conservan_la_carta(win, qapp):
+    win.resize(1024, 710)
+    qapp.processEvents()
+    win._actualizar_preview()
+    original = win.editor.toPlainText()
+    assert win.preview.hoja_completa
+    assert win.preview.label.height() <= win.preview.scroll.viewport().height()
+    win.btn_ajuste.click()
+    assert not win.preview.hoja_completa
+    win.btn_modo_editor.click()
+    assert win.editor.isVisible() and not win.btn_ajuste.isVisible()
+    win.btn_modo_preview.click()
+    win.btn_ajuste.click()
+    assert win.preview.hoja_completa
+    assert win.editor.toPlainText() == original
+
+
 def test_documentos_se_eligen_con_casillas_y_se_conserva_la_lista(win):
     assert win.lista_docs.count() >= 3
     assert all(win.lista_docs.item(i).checkState() == Qt.Checked

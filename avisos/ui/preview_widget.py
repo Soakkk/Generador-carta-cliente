@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QGraphicsDropShadowEffect, QLabel, QScrollArea, QVBoxLayout, QWidget,
 )
 
-from ..render import A4_W_MM
+from ..render import A4_W_MM, A4_H_MM
 
 _MARGEN_PX = 28
 _DPI_MIN = 60.0
@@ -26,12 +26,13 @@ class PreviewPanel(QWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.label = QLabel()
+        self.hoja_completa = False
         self.label.setAlignment(Qt.AlignCenter)
         self.label.setStyleSheet("background:#FFFFFF;")
         sombra = QGraphicsDropShadowEffect(self.label)
-        sombra.setBlurRadius(28)
-        sombra.setOffset(0, 4)
-        sombra.setColor(QColor(0, 0, 0, 110))
+        sombra.setBlurRadius(16)
+        sombra.setOffset(0, 3)
+        sombra.setColor(QColor(25, 50, 76, 50))
         self.label.setGraphicsEffect(sombra)
 
         self.scroll = QScrollArea()
@@ -69,7 +70,19 @@ class PreviewPanel(QWidget):
         self._ultimo_generador = generador
         info: dict = {}
         try:
-            img = generador(self._dpi_ajustada(), info)
+            if self.hoja_completa:
+                # Componer a resolución alta aun en una ventana pequeña.
+                self.scroll.setAlignment(Qt.AlignCenter)
+                self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+                self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+                espacio = self.scroll.maximumViewportSize()
+                alto = min(espacio.height()-34, (espacio.width()-36)*A4_H_MM/A4_W_MM)
+                img = generador(180, info).scaledToHeight(max(100, int(alto)), Qt.SmoothTransformation)
+            else:
+                self.scroll.setAlignment(Qt.AlignHCenter | Qt.AlignTop)
+                self.scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+                self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+                img = generador(self._dpi_ajustada(), info)
             pix = QPixmap.fromImage(img)
             self.label.setText("")
             self.label.setPixmap(pix)

@@ -8,10 +8,10 @@ from PySide6.QtCore import QByteArray, QDate, QSize, QStringListModel, Qt, QTime
 from PySide6.QtGui import QDesktopServices, QFont, QIcon, QPixmap, QTextListFormat
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QButtonGroup, QCheckBox, QComboBox, QCompleter,
-    QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox,
+    QFileDialog, QFrame, QGridLayout, QGroupBox,
     QHBoxLayout, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow,
     QMessageBox, QPlainTextEdit, QPushButton, QScrollArea, QSplitter,
-    QStackedWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget,
+    QStackedWidget, QSizePolicy, QTextEdit, QToolButton, QVBoxLayout, QWidget,
 )
 
 from . import __version__
@@ -135,16 +135,17 @@ class MainWindow(QMainWindow):
         self.cabecera.setObjectName("cabecera")
         self.cabecera.setFixedHeight(56)
         lc = QHBoxLayout(self.cabecera)
-        lc.setContentsMargins(18, 8, 18, 8)
+        lc.setContentsMargins(22, 6, 22, 6)
         logo = QLabel()
         logo.setPixmap(QPixmap(str(config.asset("app-icon.png"))).scaled(
             36, 36, Qt.KeepAspectRatio, Qt.SmoothTransformation))
         logo.setFixedSize(40, 40)
         lc.addWidget(logo)
         marca = QVBoxLayout()
-        titulo = QLabel("Avisos Asesoría E. Marín")
+        titulo = QLabel("Asesoría E. Marín")
         titulo.setObjectName("marca")
-        subtitulo = QLabel("Documentación trimestral y Renta")
+        subtitulo = QLabel("Avisos a clientes")
+        marca.setSpacing(0)
         subtitulo.setObjectName("marcaSubtitulo")
         marca.addWidget(titulo)
         marca.addWidget(subtitulo)
@@ -156,6 +157,8 @@ class MainWindow(QMainWindow):
                             ("Varios clientes", self._abrir_lote)):
             boton = QPushButton(texto)
             boton.setObjectName("cabeceraAccion")
+            boton.setIcon(_icono({"Clientes": "persona", "Historial": "reloj",
+                                  "Varios clientes": "grupo"}[texto]))
             boton.clicked.connect(slot)
             lc.addWidget(boton)
             self._acciones_cabecera.append(boton)
@@ -163,10 +166,12 @@ class MainWindow(QMainWindow):
 
         contenido = QWidget()
         cuerpo = QVBoxLayout(contenido)
-        cuerpo.setContentsMargins(18, 16, 18, 14)
+        cuerpo.setContentsMargins(16, 14, 16, 14)
         cuerpo.setSpacing(0)
 
         self.splitter = QSplitter(Qt.Horizontal)
+        self.splitter.setHandleWidth(12)
+        self.splitter.setChildrenCollapsible(False)
         cuerpo.addWidget(self.splitter)
         raiz.addWidget(contenido, 1)
 
@@ -174,7 +179,7 @@ class MainWindow(QMainWindow):
         self.splitter.addWidget(self._construir_editor())
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
-        self.splitter.setSizes([420, 940])
+        self.splitter.setSizes([452, 840])
 
         raiz.addWidget(self._construir_barra_acciones())
 
@@ -195,8 +200,10 @@ class MainWindow(QMainWindow):
 
         self.lbl_estado = QLabel("Listo para generar")
         self.lbl_estado.setObjectName("estadoListo")
-        fila.addWidget(self.lbl_estado)
-        fila.addStretch(1)
+        self.lbl_estado.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.lbl_estado.setWordWrap(True)
+        fila.addWidget(self.lbl_estado, 3)
+        fila.addSpacing(2)
 
         self.btn_copiar = QPushButton("Copiar texto")
         self.btn_copiar.setObjectName("primario")
@@ -238,47 +245,82 @@ class MainWindow(QMainWindow):
         return barra
 
     def _construir_formulario(self) -> QWidget:
-        panel = QWidget()
+        panel = QFrame()
         panel.setObjectName("panelFormulario")
         self.panel_formulario = panel
-        panel.setMinimumWidth(300)
-        self.form_scroll = QScrollArea()
+        panel.setMinimumWidth(396)
+        marco = QVBoxLayout(panel)
+        marco.setContentsMargins(1, 1, 1, 1)
+        marco.setSpacing(0)
+        nav = QHBoxLayout()
+        nav.setSpacing(0)
+        nav.setContentsMargins(10, 0, 10, 0)
+        marco.addLayout(nav)
+        self.secciones = QStackedWidget()
+        self.menu_secciones = QButtonGroup(self)
+        self.menu_secciones.setExclusive(True)
+        marco.addWidget(self.secciones, 1)
+        self.menu_secciones.idClicked.connect(self.secciones.setCurrentIndex)
+
+        def pagina(titulo, icono):
+            indice = self.secciones.count()
+            btn = QPushButton(titulo)
+            btn.setObjectName("pestana")
+            btn.setIcon(_icono(icono))
+            btn.setCheckable(True)
+            btn.setChecked(indice == 0)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setFixedHeight(52)
+            self.menu_secciones.addButton(btn, indice)
+            nav.addWidget(btn, 2 if indice == 0 else 3)
+            scroll = QScrollArea()
+            scroll.setFrameShape(QFrame.NoFrame)
+            scroll.setWidgetResizable(True)
+            scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+            contenedor = QWidget()
+            scroll.setWidget(contenedor)
+            layout = QVBoxLayout(contenedor)
+            layout.setContentsMargins(19, 17, 19, 18)
+            layout.setSpacing(10)
+            self.secciones.addWidget(scroll)
+            return layout
+
+        def titulo(layout, texto):
+            etiqueta = QLabel(texto)
+            etiqueta.setObjectName("apartado")
+            layout.addWidget(etiqueta)
+
+        def separar(layout):
+            linea = QFrame()
+            linea.setObjectName("separador")
+            linea.setFixedHeight(1)
+            layout.addSpacing(4)
+            layout.addWidget(linea)
+            layout.addSpacing(3)
+
+        col = pagina("Datos", "datos")
+        self.form_scroll = self.secciones.widget(0)
         self.form_scroll.setObjectName("formScroll")
-        self.form_scroll.setWidgetResizable(True)
-        self.form_scroll.setMinimumWidth(380)
-        self.form_scroll.setWidget(panel)
-        self.form_scroll.setFrameShape(QFrame.NoFrame)
-        col = QVBoxLayout(panel)
-        col.setContentsMargins(14, 14, 14, 14)
-        col.setSpacing(12)
-
-        titulo = QLabel("Nuevo aviso")
-        titulo.setObjectName("tituloSeccion")
-        ayuda = QLabel("El periodo y la fecha se calculan automáticamente.")
-        ayuda.setObjectName("textoSuave")
-        ayuda.setWordWrap(True)
-        col.addWidget(titulo)
-        col.addWidget(ayuda)
-
-        gb_pl = QGroupBox("Plantilla")
-        ly_pl = QVBoxLayout(gb_pl)
+        titulo(col, "Tipo de aviso")
         self.cmb_plantilla = ComboSinRueda()
+        etiquetas = {
+            "solicitud_trim": "Solicitud de documentación trimestral",
+            "recordatorio": "Recordatorio de plazos del trimestre",
+            "cierre_anual": "Cierre anual · 4.º trimestre y resumen",
+            "renta_arrend": "Renta · Bienes arrendados",
+        }
         for p in self._plantillas_ordenadas():
-            self.cmb_plantilla.addItem(p.nombre, p.id)
+            self.cmb_plantilla.addItem(etiquetas.get(p.id, p.nombre), p.id)
             self.cmb_plantilla.setItemData(
                 self.cmb_plantilla.count() - 1, f"{p.grupo}\n{p.nombre}", Qt.ToolTipRole)
         _ajustar_desplegable(self.cmb_plantilla)
         self.cmb_plantilla.currentIndexChanged.connect(
             lambda: self._on_plantilla_cambia(forzar_docs=not self._docs_tocados))
-        ly_pl.addWidget(self.cmb_plantilla)
-        self.lbl_grupo_plantilla = QLabel("")
-        self.lbl_grupo_plantilla.setObjectName("textoSuave")
-        ly_pl.addWidget(self.lbl_grupo_plantilla)
-        col.addWidget(gb_pl)
-
-        gb_d = QGroupBox("Datos del aviso")
-        ly_d = QFormLayout(gb_d)
-        ly_d.setLabelAlignment(Qt.AlignRight)
+        self.cmb_plantilla.setAccessibleName("Tipo de aviso")
+        self.cmb_plantilla.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        col.addWidget(self.cmb_plantilla)
+        separar(col)
+        titulo(col, "Destinatario")
 
         periodo_widget = QWidget()
         fila_periodo = QHBoxLayout(periodo_widget)
@@ -296,7 +338,7 @@ class MainWindow(QMainWindow):
             self.grupo_periodo.addButton(btn)
             self.btns_periodo[clave] = btn
             fila_periodo.addWidget(btn)
-        ly_d.addRow("Periodo:", periodo_widget)
+        periodo_widget.setAccessibleName("Periodo")
 
         self.spin_anio = SpinSinRueda()
         self.spin_anio.setRange(2000, 2100)
@@ -304,15 +346,9 @@ class MainWindow(QMainWindow):
         self.spin_anio.setMinimumWidth(76)
         self.spin_anio.valueChanged.connect(self._on_periodo_cambia)
 
-        fecha_widget = QWidget()
-        fila_fecha = QHBoxLayout(fecha_widget)
-        fila_fecha.setContentsMargins(0, 0, 0, 0)
-        fila_fecha.setSpacing(8)
-        fila_fecha.addWidget(QLabel("Año"))
-        fila_fecha.addWidget(self.spin_anio)
-
         self.txt_cliente = QLineEdit()
-        self.txt_cliente.setPlaceholderText("Buscar por nombre…")
+        self.txt_cliente.setPlaceholderText("Buscar cliente por nombre…")
+        self.txt_cliente.setAccessibleName("Cliente")
         self.txt_cliente.setClearButtonEnabled(True)
         self.txt_cliente.textChanged.connect(self._on_cliente_cambia)
         cliente_widget = QWidget()
@@ -332,31 +368,38 @@ class MainWindow(QMainWindow):
         self.btn_editar_cliente.setToolTip("Editar la ficha del cliente seleccionado")
         self.btn_editar_cliente.clicked.connect(self._editar_cliente_rapido)
         fila_cliente.addWidget(self.btn_editar_cliente)
-        ly_d.addRow("Cliente:", cliente_widget)
-        self.lbl_ficha_cliente = QLabel("Puede dejarse vacío para un aviso genérico")
+        col.addWidget(cliente_widget)
+        self.lbl_ficha_cliente = QLabel("Deja el nombre en blanco para un aviso general.")
         self.lbl_ficha_cliente.setObjectName("textoSuave")
         self.lbl_ficha_cliente.setWordWrap(True)
-        ly_d.addRow("", self.lbl_ficha_cliente)
+
 
         self.txt_nif = QLineEdit()
         self.txt_nif.setPlaceholderText("NIF del cliente")
         self.txt_nif.setClearButtonEnabled(True)
         self.txt_nif.textChanged.connect(self._on_nif_cambia)
-        ly_d.addRow("NIF:", self.txt_nif)
+        self.txt_nif.setAccessibleName("NIF")
+        col.addWidget(self.txt_nif)
+        col.addWidget(self.lbl_ficha_cliente)
+        separar(col)
+        titulo(col, "Periodo y fechas")
+        periodo = QHBoxLayout()
+        periodo.addWidget(periodo_widget, 1)
+        self.spin_anio.setAccessibleName("Año")
+        self.spin_anio.setToolTip("Año del ejercicio")
+        periodo.addWidget(self.spin_anio)
+        col.addLayout(periodo)
 
         self.date_limite = FechaSinRueda()
         self.date_limite.setCalendarPopup(True)
         self.date_limite.setDisplayFormat("dd/MM/yyyy")
         self.date_limite.setMinimumWidth(112)
         self.date_limite.dateChanged.connect(self._on_fecha_cambia)
-        fila_fecha.addWidget(QLabel("Fecha límite"))
-        fila_fecha.addWidget(self.date_limite, 1)
-        ly_d.addRow(fecha_widget)
-
+        self.date_limite.setAccessibleName("Fecha límite")
         self.lbl_aviso_fecha = QLabel("")
         self.lbl_aviso_fecha.setObjectName("recordatorioInterno")
         self.lbl_aviso_fecha.setWordWrap(True)
-        ly_d.addRow("", self.lbl_aviso_fecha)
+
 
         # Lugar y fecha bajo la cabecera: se puede quitar o poner otra fecha.
         self.chk_fecha_carta = QCheckBox("Fecha en la carta")
@@ -370,14 +413,24 @@ class MainWindow(QMainWindow):
         self.date_carta.setDate(QDate.currentDate())
         self.chk_fecha_carta.toggled.connect(self._on_con_fecha_cambia)
         self.date_carta.dateChanged.connect(self._on_fecha_carta_cambia)
-        fecha_carta_widget = QWidget()
-        fila_fecha_carta = QHBoxLayout(fecha_carta_widget)
-        fila_fecha_carta.setContentsMargins(0, 0, 0, 0)
-        fila_fecha_carta.setSpacing(8)
-        fila_fecha_carta.addWidget(self.chk_fecha_carta)
-        fila_fecha_carta.addWidget(self.date_carta, 1)
-        ly_d.addRow(fecha_carta_widget)
+        fechas = QGridLayout()
+        fechas.setHorizontalSpacing(14)
+        fechas.setVerticalSpacing(6)
+        fechas.addWidget(QLabel("Fecha límite"), 0, 0)
+        fechas.addWidget(self.chk_fecha_carta, 0, 1)
+        fechas.addWidget(self.date_limite, 1, 0)
+        fechas.addWidget(self.date_carta, 1, 1)
+        self.date_carta.setAccessibleName("Fecha en la carta")
+        fechas.setColumnStretch(0, 1)
+        fechas.setColumnStretch(1, 1)
+        col.addLayout(fechas)
+        col.addSpacing(4)
+        col.addWidget(self.lbl_aviso_fecha)
+        col.addStretch(1)
 
+        ly_doc = pagina("Documentos", "lista")
+        opciones = pagina("Postal y notas", "postal")
+        titulo(opciones, "Postal al pie de la circular")
         self.cmb_postal = ComboSinRueda()
         self.cmb_postal.addItem("Sin postal", "")
         for clave, postal in postales.CATALOGO.items():
@@ -385,24 +438,51 @@ class MainWindow(QMainWindow):
         _ajustar_desplegable(self.cmb_postal)
         self.cmb_postal.setToolTip("Biblioteca de postales para el final de la circular")
         self.cmb_postal.currentIndexChanged.connect(self._cambiar_postal)
-        ly_d.addRow("Postal:", self.cmb_postal)
+        self.cmb_postal.hide()
+        self.tarjetas = QButtonGroup(self)
+        self.tarjetas.setExclusive(True)
+        for i in range(self.cmb_postal.count()):
+            clave = self.cmb_postal.itemData(i)
+            boton = QPushButton(self.cmb_postal.itemText(i))
+            boton.setObjectName("tarjetaPostal")
+            boton.setCheckable(True)
+            boton.setCursor(Qt.PointingHandCursor)
+            boton.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+            if clave:
+                pixmap = QPixmap.fromImage(postales.imagen(clave))
+                boton.setIcon(QIcon(pixmap.scaled(216, 72, Qt.KeepAspectRatio, Qt.SmoothTransformation)))
+                boton.setIconSize(QSize(108, 36))
+                boton.setToolTip(postales.CATALOGO[clave].texto)
+                boton.setFixedHeight(60)
+            else:
+                boton.setIcon(_icono("sin-postal"))
+                boton.setFixedHeight(40)
+            self.tarjetas.addButton(boton, i)
+            opciones.addWidget(boton)
+        self.tarjetas.button(0).setChecked(True)
+        self.tarjetas.idClicked.connect(self.cmb_postal.setCurrentIndex)
+        self.cmb_postal.currentIndexChanged.connect(
+            lambda i: self.tarjetas.button(i).setChecked(True))
 
         self.chk_navidad = QCheckBox("Incluir felicitación navideña en texto")
         self.chk_navidad.stateChanged.connect(self._al_cambiar_datos)
-        ly_d.addRow("", self.chk_navidad)
+        opciones.addWidget(self.chk_navidad)
+        separar(opciones)
 
-        col.addWidget(gb_d)
-
-        gb_doc = QGroupBox("Documentos solicitados")
-        ly_doc = QVBoxLayout(gb_doc)
-        pista_docs = QLabel(
-            "Marca únicamente lo que quieras solicitar. Haz doble clic para editar un texto.")
+        fila_docs_titulo = QHBoxLayout()
+        self.resumen_docs = QLabel()
+        self.resumen_docs.setObjectName("contador")
+        titulo(fila_docs_titulo, "Documentos solicitados")
+        fila_docs_titulo.addStretch()
+        fila_docs_titulo.addWidget(self.resumen_docs)
+        ly_doc.addLayout(fila_docs_titulo)
+        pista_docs = QLabel("Marca los que necesites. Doble clic para editar el texto.")
         pista_docs.setObjectName("textoSuave")
         pista_docs.setWordWrap(True)
         ly_doc.addWidget(pista_docs)
         self.lista_docs = QListWidget()
         self.lista_docs.setObjectName("listaDocumentos")
-        self.lista_docs.setMinimumHeight(168)
+        self.lista_docs.setMinimumHeight(225)
         self.lista_docs.setWordWrap(True)
         self.lista_docs.setTextElideMode(Qt.ElideNone)
         self.lista_docs.setResizeMode(QListView.Adjust)
@@ -411,7 +491,7 @@ class MainWindow(QMainWindow):
             QAbstractItemView.DoubleClicked | QAbstractItemView.EditKeyPressed |
             QAbstractItemView.SelectedClicked)
         self.lista_docs.itemChanged.connect(self._on_docs_editados)
-        ly_doc.addWidget(self.lista_docs)
+        ly_doc.addWidget(self.lista_docs, 1)
         fila_docs = QHBoxLayout()
         btn_anadir_doc = QPushButton("Añadir")
         btn_anadir_doc.setIcon(_icono("add"))
@@ -424,39 +504,53 @@ class MainWindow(QMainWindow):
         fila_docs.addWidget(btn_reset)
         ly_doc.addLayout(fila_docs)
 
+        separar(ly_doc)
         fila_extra_titulo = QHBoxLayout()
-        fila_extra_titulo.addWidget(QLabel("Documentación adicional (opcional)"))
+        titulo(fila_extra_titulo, "Documentación adicional")
         fila_extra_titulo.addStretch(1)
         btn_gestionar_extras = QPushButton("Gestionar…")
         btn_gestionar_extras.clicked.connect(self._abrir_extras)
         fila_extra_titulo.addWidget(btn_gestionar_extras)
         ly_doc.addLayout(fila_extra_titulo)
-        pista_extras = QLabel(
-            "Activa una casilla para añadir automáticamente ese bloque a la carta.")
-        pista_extras.setObjectName("textoSuave")
-        pista_extras.setWordWrap(True)
-        ly_doc.addWidget(pista_extras)
         self.contenedor_extras = QWidget()
         self.grid_extras = QGridLayout(self.contenedor_extras)
         self.grid_extras.setContentsMargins(0, 0, 0, 0)
         self.grid_extras.setSpacing(6)
         ly_doc.addWidget(self.contenedor_extras)
 
-        col.addWidget(gb_doc)
 
-        self.gb_notas = QGroupBox("Notas adicionales")
+        titulo(opciones, "Notas para el cliente")
+        self.gb_notas = QGroupBox()
+        self.gb_notas.setObjectName("notasLisas")
         ly_n = QVBoxLayout(self.gb_notas)
+        ly_n.setContentsMargins(0, 0, 0, 0)
         self.txt_notas = QPlainTextEdit()
         self.txt_notas.setPlaceholderText(
-            "Escribe aquí una indicación especial para este cliente (opcional)…")
+            "Añade una indicación a la carta (opcional)…")
         self.txt_notas.setMinimumHeight(74)
         self.txt_notas.setMaximumHeight(92)
         self.txt_notas.textChanged.connect(self._al_cambiar_datos)
         ly_n.addWidget(self.txt_notas)
-        col.addWidget(self.gb_notas)
-        col.addStretch(1)
+        opciones.addWidget(self.gb_notas)
+        opciones.addStretch(1)
+        self.secciones.currentChanged.connect(self._cambiar_seccion)
+        return panel
 
-        return self.form_scroll
+    def _cambiar_seccion(self, indice: int) -> None:
+        self.menu_secciones.button(indice).setChecked(True)
+        if indice == 1:
+            QTimer.singleShot(0, self._ajustar_lista)
+
+    def _ajustar_lista(self) -> None:
+        bloqueado = self.lista_docs.blockSignals(True)
+        try:
+            for i in range(self.lista_docs.count()):
+                self._ajustar_alto_documento(self.lista_docs.item(i))
+        finally:
+            self.lista_docs.blockSignals(bloqueado)
+
+    def _contar_docs(self) -> None:
+        self.resumen_docs.setText(f"{len(self._documentos_actuales())} de {self.lista_docs.count()}")
 
     def _construir_editor(self) -> QWidget:
         contenedor = QWidget()
@@ -466,16 +560,22 @@ class MainWindow(QMainWindow):
         lay.setContentsMargins(14, 14, 14, 14)
 
         cab = QHBoxLayout()
-        self.lbl_titulo_documento = QLabel("Vista previa PDF")
+        self.lbl_titulo_documento = QLabel("Vista previa")
         self.lbl_titulo_documento.setObjectName("tituloSeccion")
         cab.addWidget(self.lbl_titulo_documento)
         cab.addStretch(1)
         self.grupo_modo = QButtonGroup(self)
         self.grupo_modo.setExclusive(True)
-        self.btn_modo_preview = QPushButton("Vista previa PDF")
+        self.btn_ajuste = QPushButton("Ampliar")
+        self.btn_ajuste.setIcon(_icono("ampliar"))
+        self.btn_ajuste.setCheckable(True)
+        self.btn_ajuste.clicked.connect(self._ajustar_vista)
+        cab.addWidget(self.btn_ajuste)
+        self.btn_modo_preview = QPushButton("Ver PDF")
         self.btn_modo_preview.setObjectName("segmento")
         self.btn_modo_preview.setCheckable(True)
-        self.btn_modo_editor = QPushButton("Editar contenido")
+        self.btn_modo_editor = QPushButton("Editar texto")
+        self.btn_modo_editor.setIcon(_icono("edit"))
         self.btn_modo_editor.setObjectName("segmento")
         self.btn_modo_editor.setCheckable(True)
         self.grupo_modo.addButton(self.btn_modo_preview)
@@ -488,7 +588,7 @@ class MainWindow(QMainWindow):
         self.lbl_ayuda_documento = QLabel(
             "Así quedará el PDF final, con cabecera, tipografía y pie de página.")
         self.lbl_ayuda_documento.setObjectName("textoSuave")
-        lay.addWidget(self.lbl_ayuda_documento)
+        self.lbl_ayuda_documento.hide()
 
         self.paginas_documento = QStackedWidget()
 
@@ -504,6 +604,7 @@ class MainWindow(QMainWindow):
         self.lbl_desborda.setVisible(False)
         prev_lay.addWidget(self.lbl_desborda)
         self.preview = PreviewPanel()
+        self.preview.hoja_completa = True
         prev_lay.addWidget(self.preview, 1)
         self.paginas_documento.addWidget(prev_tab)
 
@@ -545,6 +646,8 @@ class MainWindow(QMainWindow):
         self.paginas_documento.addWidget(doc_tab)
         self.paginas_documento.setCurrentIndex(0)
         self.btn_modo_preview.setChecked(True)
+        self.btn_modo_preview.hide()
+        self.lbl_titulo_documento.setText("Vista previa del PDF")
         lay.addWidget(self.paginas_documento, 1)
         return contenedor
 
@@ -588,7 +691,7 @@ class MainWindow(QMainWindow):
         boton("", "Rehacer (Ctrl+Y)", lambda: self.editor.redo(), icono="redo")
         herramientas.addStretch(1)
 
-        self.lbl_formato_corporativo = QLabel("Georgia · 10,5 pt · formato corporativo")
+        self.lbl_formato_corporativo = QLabel("Georgia · 10,5 pt")
         self.lbl_formato_corporativo.setObjectName("formatoBloqueado")
         self.lbl_formato_corporativo.setToolTip(
             "La fuente, el tamaño, el color y los espacios son iguales para todos los usuarios.")
@@ -634,6 +737,8 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, event) -> None:  # noqa: N802
         super().resizeEvent(event)
         self._aplicar_modo_compacto(event.size().width())
+        if hasattr(self, "secciones") and self.secciones.currentIndex() == 1:
+            QTimer.singleShot(0, self._ajustar_lista)
 
     def showEvent(self, event) -> None:  # noqa: N802
         super().showEvent(event)
@@ -734,7 +839,6 @@ class MainWindow(QMainWindow):
 
     def _on_plantilla_cambia(self, forzar_docs: bool = True) -> None:
         p = self._plantilla_actual()
-        self.lbl_grupo_plantilla.setText(p.grupo)
         self._restaurar_postal("", False)
         if p.id == "cierre_anual":
             self._set_periodo("4T")
@@ -803,9 +907,13 @@ class MainWindow(QMainWindow):
             if clave == "4T":
                 domic_2 = T.fecha_domiciliacion_cierre_tardio(anio).strftime("%d/%m/%Y")
                 general_2 = T.fecha_general_cierre_tardio(anio).strftime("%d/%m/%Y")
-                texto = (f"RECORDATORIO INTERNO · Retenciones: domiciliar hasta {domic}; "
-                         f"presentar hasta {general}. Modelos 130/131/303/309: domiciliar "
-                         f"hasta {domic_2}; presentar hasta {general_2}.")
+                texto = (
+                    '<b>RECORDATORIO INTERNO</b> &nbsp;·&nbsp; No se envía al cliente'
+                    '<table width="100%" cellspacing="2" cellpadding="1">'
+                    '<tr><td></td><td>Domiciliar</td><td>Presentar</td></tr>'
+                    f'<tr><td>Retenciones</td><td>{domic}</td><td>{general}</td></tr>'
+                    f'<tr><td>130/131/303/309</td><td>{domic_2}</td><td>{general_2}</td></tr>'
+                    '</table>')
             else:
                 texto = (f"RECORDATORIO INTERNO · Domiciliar hasta {domic}. Si no se "
                          f"domicilia: pagar mediante banco/NRC y presentar con certificado "
@@ -814,6 +922,7 @@ class MainWindow(QMainWindow):
                 texto = "Fecha de entrega personalizada. " + texto
         if aviso:
             texto += f" ⚠ {aviso}"
+        texto = texto.replace("RECORDATORIO INTERNO · ", "RECORDATORIO INTERNO   ·   No se envía al cliente\n")
         self.lbl_aviso_fecha.setText(texto)
         self.lbl_aviso_fecha.setToolTip(
             "Aviso interno: no aparece en la carta ni en el PDF. "
@@ -825,6 +934,7 @@ class MainWindow(QMainWindow):
             bloqueado = self.lista_docs.blockSignals(True)
             self._ajustar_alto_documento(item)
             self.lista_docs.blockSignals(bloqueado)
+        self._contar_docs()
         self._docs_tocados = True
         self._al_cambiar_datos()
 
@@ -842,6 +952,7 @@ class MainWindow(QMainWindow):
         self.lista_docs.blockSignals(False)
         self._docs_tocados = False
         self._desmarcar_extras()
+        self._contar_docs()
 
     def _anadir_documento(self) -> None:
         item = QListWidgetItem("Nuevo documento")
@@ -981,7 +1092,7 @@ class MainWindow(QMainWindow):
         self.btn_editar_cliente.setEnabled(cliente is not None)
         if cliente is None:
             self.lbl_ficha_cliente.setText(
-                "Puede dejarse vacío para un aviso genérico" if not self.txt_cliente.text().strip()
+                "Deja el nombre en blanco para un aviso general." if not self.txt_cliente.text().strip()
                 else "Cliente nuevo: se guardará al generar el aviso")
             return
         if cliente.nif and self.txt_nif.text() != cliente.nif:
@@ -1205,6 +1316,7 @@ class MainWindow(QMainWindow):
             else:
                 self._regenerar_editor()
             self._actualizar_ficha_cliente()
+            self._contar_docs()
             self._actualizar_aviso_fecha()
         finally:
             self._restaurando_borrador = False
@@ -1248,10 +1360,19 @@ class MainWindow(QMainWindow):
         super().keyPressEvent(event)
 
     # -------------------------------------------------------------- preview
+    def _ajustar_vista(self, ampliar: bool) -> None:
+        self.preview.hoja_completa = not ampliar
+        self.btn_ajuste.setText("Ver página" if ampliar else "Ampliar")
+        self.btn_ajuste.setIcon(_icono("datos" if ampliar else "ampliar"))
+        self._actualizar_preview()
+
     def _mostrar_modo(self, indice: int) -> None:
+        self.btn_ajuste.setVisible(indice == 0)
+        self.btn_modo_preview.setVisible(indice != 0)
+        self.btn_modo_editor.setVisible(indice == 0)
         self.paginas_documento.setCurrentIndex(indice)
         self.lbl_titulo_documento.setText(
-            "Vista previa PDF" if indice == 0 else "Contenido del aviso")
+            "Vista previa del PDF" if indice == 0 else "Contenido del aviso")
         self.btn_modo_preview.setChecked(indice == 0)
         self.btn_modo_editor.setChecked(indice == 1)
         self.lbl_ayuda_documento.setText(
@@ -1260,6 +1381,7 @@ class MainWindow(QMainWindow):
             "Edita el contenido; el formato corporativo será igual para todos los usuarios.")
         if indice == 0:
             self._actualizar_preview()
+        self.lbl_titulo_documento.setToolTip(self.lbl_ayuda_documento.text())
 
     def _copiar_texto(self) -> None:
         """Copia el aviso sin formato para pegarlo en WhatsApp o correo."""
@@ -1426,6 +1548,7 @@ class MainWindow(QMainWindow):
         )
         self._cargar_html_editor(html, dirty=dirty)
         self._actualizar_ficha_cliente()
+        self.secciones.setCurrentIndex(0)
         self.txt_cliente.setFocus()
         self._guardar_borrador_ahora()
 

@@ -178,6 +178,81 @@ QToolTip {{ background: {CARD}; color: {INK}; border: 1px solid {BORDER}; paddin
 """
 
 
+QSS += """
+QMainWindow { background: #EDF2F7; }
+QMenuBar { min-height: 23px; padding: 0 12px; }
+QMenuBar::item { padding: 3px 8px; }
+QLabel#marca { font-size: 18px; font-weight: 650; color: #163558; }
+QLabel#marcaSubtitulo { font-size: 12px; }
+QPushButton#cabeceraAccion { font-size: 13px; padding: 7px 12px; }
+QSplitter::handle { background: #EDF2F7; }
+QSplitter::handle:hover { background: #D7E3F0; }
+QFrame#panelFormulario, QWidget#panelDocumento {
+    background: white; border: 1px solid #D4DFEB; border-radius: 12px;
+}
+QFrame#panelFormulario QWidget { font-size: 13px; }
+QFrame#panelFormulario QPushButton#pestana {
+    color: #4F647B; font-weight: 600; background: transparent;
+    border: 0; border-radius: 0; border-bottom: 1px solid #DAE3EC; padding: 6px 3px;
+}
+QFrame#panelFormulario QPushButton#pestana:hover {background: #F2F7FC;}
+QFrame#panelFormulario QPushButton#pestana:checked {
+    color: #1D5E9B; border-bottom: 3px solid #2B72B8;
+}
+QFrame#panelFormulario QLabel#apartado {
+    font-weight: 650; font-size: 16px; color: #173853;
+}
+QFrame#panelFormulario QLabel#contador {
+    font-weight: 600; font-size: 12px; color: #1D5E9B; background: #EAF3FF;
+    border-radius: 9px; padding: 3px 9px;
+}
+QFrame#separador { background: #E4EAF0; border: none; }
+QFrame#panelFormulario QLabel#textoSuave { color: #566B81; font-size: 12px; }
+QFrame#panelFormulario QLineEdit, QFrame#panelFormulario QComboBox,
+QFrame#panelFormulario QDateEdit, QFrame#panelFormulario QSpinBox {
+    border-color: #C9D6E4; min-height: 23px; padding: 7px 10px; background: #FCFDFE;
+}
+QFrame#panelFormulario QLineEdit:focus, QFrame#panelFormulario QComboBox:focus,
+QFrame#panelFormulario QSpinBox:focus, QFrame#panelFormulario QDateEdit:focus {
+    border-color: #3775B5; background: white;
+}
+QFrame#panelFormulario QPushButton#segmento { padding: 9px 5px; font-weight: 600; }
+QFrame#panelFormulario QDateEdit::drop-down {
+    subcontrol-origin: padding; subcontrol-position: center right; width: 30px;
+    border: 0; border-left: 1px solid #D7E3F0;
+}
+QFrame#panelFormulario QDateEdit::down-arrow { image: url("CHEVRON_PATH"); width: 12px; height: 8px; }
+QFrame#panelFormulario QSpinBox::up-button, QFrame#panelFormulario QSpinBox::down-button {
+    width: 22px; background: #EDF4FB; border-radius: 3px; margin: 2px;
+}
+QFrame#panelFormulario QSpinBox::down-arrow { image: url("CHEVRON_PATH"); width: 9px; height: 6px; }
+QFrame#panelFormulario QSpinBox::up-arrow { image: url("CHEVRON_UP"); width: 9px; height: 6px; }
+QFrame#panelFormulario QLabel#recordatorioInterno {
+    background: #FFFAED; color: #72490E; border: 1px solid #F3DEAE;
+    padding: 11px 12px; border-radius: 8px; font-size: 12px; font-weight: 500;
+}
+QFrame#panelFormulario QPushButton#tarjetaPostal {
+    text-align: left; padding: 6px 10px; border: 1px solid #D4DFEB;
+    border-radius: 8px; background: #FFFFFF; font-size: 12px;
+}
+QFrame#panelFormulario QPushButton#tarjetaPostal:hover { border-color: #4C84BF; }
+QFrame#panelFormulario QPushButton#tarjetaPostal:checked {
+    border: 2px solid #3173AF; background: #EFF7FF; color: #174D83; font-weight: 600;
+}
+QGroupBox#notasLisas { padding: 0; border: none; margin: 0; }
+QFrame#panelFormulario QCheckBox::indicator, QListWidget#listaDocumentos::indicator {
+    width: 15px; height: 15px; border: 1px solid #94ABC0; border-radius: 4px; background: white;
+}
+QFrame#panelFormulario QCheckBox::indicator:checked, QListWidget#listaDocumentos::indicator:checked {
+    border: 1px solid #2868A2; background: #2868A2; image: url("CHECK_ICON_PATH");
+}
+QFrame#barraAcciones QPushButton { font-size: 13px; padding: 8px 14px; min-height: 20px; }
+QFrame#barraAcciones QLabel { font-size: 13px; }
+QLabel#tituloSeccion { font-size: 17px; color: #163558; }
+""".replace("CHECK_ICON_PATH", CHECK_ICON).replace("CHEVRON_PATH", CHEVRON).replace(
+    "CHEVRON_UP", config.asset("icons", "arriba.svg").as_posix())
+
+
 def aplicar_tema(app) -> None:
     app.setStyle("Fusion")
     familias = set(QFontDatabase.families())

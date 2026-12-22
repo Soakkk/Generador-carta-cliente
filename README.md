@@ -17,10 +17,10 @@ periodo, año, fecha límite, nombre del cliente y la lista de documentos.
   - **Recordatorio de plazos — Cierre de trimestre**
   - **4.º Trimestre + Resumen Anual (cierre de ejercicio)** (con felicitación navideña opcional)
   - **Renta — Bienes arrendados**
-- **Panel de trabajo directo**: sin asistente por pasos. La plantilla, cliente,
-  periodo, fecha y documentación quedan a la izquierda; la vista previa real del
-  PDF permanece visible a la derecha y las acciones de guardado están siempre
-  disponibles en una barra inferior fija.
+- El **panel lateral** tiene tres pestañas. En **Datos** se eligen la plantilla,
+  el cliente y las fechas. **Documentos** muestra cuántos se han seleccionado.
+  **Postal y notas** permite elegir una miniatura y añadir indicaciones para el
+  cliente. Las acciones de guardado permanecen en la barra inferior.
 - Selectores rediseñados, nombres de plantilla más legibles y periodos mediante
   botones directos (`1T`, `2T`, `3T`, `4T`, `Renta`). La rueda del ratón desplaza
   la pantalla, pero **no cambia accidentalmente** plantillas, años, fechas, fuentes
@@ -29,9 +29,7 @@ periodo, año, fecha límite, nombre del cliente y la lista de documentos.
   juntas las fechas orientativas de **domiciliación** y **presentación** de los modelos
   trimestrales habituales. En el 4T separa las retenciones (111, 115 y similares) de los
   modelos 130/131/303/309, que tienen vencimientos distintos.
-- Lista de documentos por filas: añadir, quitar, editar y reordenar sin trabajar
-  sobre un bloque de texto. Las notas adicionales se mantienen plegadas cuando no
-  hacen falta.
+- La lista de documentos permite añadir, quitar, editar y reordenar filas.
 - **Editor del documento tipo Word**: el texto predefinido se carga ya resuelto (con
   cliente, periodo y fecha) y se puede **editar libremente** — añadir líneas y espacios,
   cambiar palabras, poner negrita/cursiva, viñetas… Si no se ha tocado a mano, al cambiar
@@ -48,11 +46,11 @@ periodo, año, fecha límite, nombre del cliente y la lista de documentos.
   adicional (alquiler, profesionales con retención, operaciones intracomunitarias,
   importaciones/exportaciones y extractos bancarios), también mediante casillas y ampliable
   desde Herramientas → Documentación opcional.
-- **Vista previa del PDF** como vista principal, idéntica al PDF final, con acceso
-  directo a la edición de contenido y aviso visible si el texto no cabe en una
-  sola página o si hay cambios del formulario pendientes de aplicar.
+- La **vista previa del PDF** muestra la página completa. **Ampliar** ajusta la
+  hoja al ancho del panel y **Ver página** vuelve a mostrarla entera. Desde
+  **Editar texto** se puede modificar el contenido de la circular.
 - Cabecera con el logo, colores de marca y pie de página fijo en todos los avisos.
-- **Datos del aviso → Postal** permite elegir al preparar la circular entre
+- **Postal y notas** permite elegir al preparar la circular entre
   «Sin postal», Ricardo y Elena con fondo completo, difuminado o blanco y
   Murcia 2027 con fondo completo. La postal aparece tras la despedida en la
   vista previa y el PDF. Si no cabe a un tamaño legible, el programa avisa
@@ -124,6 +122,11 @@ py -3.11 -m venv .venv
 .venv\Scripts\python run.py
 ```
 
+Para probar el panel en Windows con un perfil independiente, sustituye la
+última línea por `.venv\Scripts\python vista_prueba.py`. Los datos de prueba
+y la carpeta predeterminada de PDF quedan en `%LOCALAPPDATA%\AvisosEMarin_PruebaPanel`.
+La búsqueda de actualizaciones está desactivada en este modo.
+
 ## Compilar el ejecutable (.exe)
 
 ```bat
@@ -167,6 +170,7 @@ AvisosClientes/
 ├─ assets/           # logo e icono
 ├─ scripts/          # smoketest.py, test_full.py (pruebas de desarrollo)
 ├─ run.py            # lanzador en desarrollo
+├─ vista_prueba.py   # prueba local con datos separados
 ├─ AvisosEMarin.spec # PyInstaller
 └─ installer/        # Inno Setup
 ```
