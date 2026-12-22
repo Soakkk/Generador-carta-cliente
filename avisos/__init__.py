@@ -1,2 +1,2 @@
 """Generador de avisos – Asesoría E. Marín."""
-__version__ = "1.13.5"
+__version__ = "1.14.0"
