@@ -11,6 +11,7 @@ import re
 from datetime import date
 from html import escape
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from PySide6.QtCore import QMarginsF, QRectF, Qt
 from PySide6.QtGui import (
@@ -20,6 +21,7 @@ from PySide6.QtGui import (
 from PySide6.QtPrintSupport import QPrinter
 
 from . import config
+from . import postales
 from . import estilo as E
 from .templates import Contexto, Plantilla, fecha_larga, render_cuerpo, render_titulo
 
@@ -163,7 +165,7 @@ def _doc_desde_html(html: str, ancho_px: float, est: E.Estilo,
 def pintar_documento(painter: QPainter, ancho_px: float, alto_px: float,
                      res_dpi: float, contenido_html: str,
                      info: dict | None = None, est: E.Estilo | None = None,
-                     fecha: date | None = None) -> None:
+                     fecha: date | None = None, postal: str = "") -> None:
     """Dibuja logo + linea dorada + lugar y fecha (si hay `fecha`) +
     `contenido_html` (titulo y cuerpo ya juntos) + pie de pagina fijo.
     `contenido_html` puede venir del editor."""
@@ -212,10 +214,29 @@ def pintar_documento(painter: QPainter, ancho_px: float, alto_px: float,
     doc = _doc_desde_html(contenido_html, texto_w, est, painter.device())
     if info is not None:
         info["desborda"] = doc.size().height() > alto_disponible
+        info.pop("postal_no_cabe", None)
     painter.save()
     painter.translate(texto_x0, y)
     doc.drawContents(painter, QRectF(0, 0, texto_w, alto_disponible))
     painter.restore()
+
+    # La postal sigue a la despedida, sin alterar el documento editable.
+    if postal:
+        img = postales.imagen(postal)
+        inicio = y + doc.size().height()
+        hueco = pie_y - inicio
+        proporcion = img.width() / img.height()
+        ancho = min(texto_w, (hueco - 12 * ppm) * proporcion)
+        if ancho < 118 * ppm:
+            if info is not None:
+                info["desborda"] = True
+                info["postal_no_cabe"] = True
+        else:
+            alto = ancho / proporcion
+            margen = min(18 * ppm, (hueco - alto) / 2)
+            rect = QRectF((ancho_px - ancho) / 2, inicio + margen, ancho, alto)
+            painter.setRenderHint(QPainter.SmoothPixmapTransform, True)
+            painter.drawImage(rect, img)
 
     # --- Pie de pagina ---
     painter.fillRect(QRectF(x0, pie_y, content_w, _mm(ppm, 0.5)), QColor(config.GOLD))
@@ -243,7 +264,7 @@ def pintar_documento(painter: QPainter, ancho_px: float, alto_px: float,
 # --- Render a imagen (vista previa) --------------------------------------
 def render_preview_documento(contenido_html: str, dpi: float = 110.0,
                              info: dict | None = None, est: E.Estilo | None = None,
-                             fecha: date | None = None) -> QImage:
+                             fecha: date | None = None, postal: str = "") -> QImage:
     ppm = dpi / 25.4
     w = int(round(A4_W_MM * ppm))
     h = int(round(A4_H_MM * ppm))
@@ -257,7 +278,8 @@ def render_preview_documento(contenido_html: str, dpi: float = 110.0,
     p.setRenderHint(QPainter.TextAntialiasing, True)
     p.setRenderHint(QPainter.SmoothPixmapTransform, True)
     try:
-        pintar_documento(p, w, h, dpi, contenido_html, info=info, est=est, fecha=fecha)
+        pintar_documento(p, w, h, dpi, contenido_html, info=info, est=est, fecha=fecha,
+                         postal=postal)
     finally:
         p.end()
     return img
@@ -265,10 +287,11 @@ def render_preview_documento(contenido_html: str, dpi: float = 110.0,
 
 def render_preview_textos(titulo: str, cuerpo_html: str, dpi: float = 110.0,
                           info: dict | None = None, est: E.Estilo | None = None,
-                          fecha: date | None = None) -> QImage:
+                          fecha: date | None = None, postal: str = "") -> QImage:
     est = est or E.cargar()
     contenido = html_como_editor(componer_documento(titulo, cuerpo_html, est), est)
-    return render_preview_documento(contenido, dpi=dpi, info=info, est=est, fecha=fecha)
+    return render_preview_documento(contenido, dpi=dpi, info=info, est=est, fecha=fecha,
+                                    postal=postal)
 
 
 def render_preview(ctx: Contexto, plantilla: Plantilla, dpi: float = 110.0,
@@ -276,7 +299,7 @@ def render_preview(ctx: Contexto, plantilla: Plantilla, dpi: float = 110.0,
     titulo = render_titulo(ctx, plantilla)
     cuerpo_html = render_cuerpo(ctx, plantilla)
     return render_preview_textos(titulo, cuerpo_html, dpi=dpi, info=info, est=est,
-                                 fecha=fecha_de(ctx))
+                                 fecha=fecha_de(ctx), postal=ctx.postal)
 
 
 # --- Render a PDF --------------------------------------------------------
@@ -292,7 +315,22 @@ def _nuevo_printer(ruta: str | Path) -> QPrinter:
 
 def render_pdf_documento(contenido_html: str, ruta: str | Path,
                          info: dict | None = None, est: E.Estilo | None = None,
-                         fecha: date | None = None) -> None:
+                         fecha: date | None = None, postal: str = "") -> None:
+    if not postal:
+        _escribir_pdf(contenido_html, ruta, info, est, fecha, postal)
+        return
+    # Comprobar el hueco a resolución de impresión antes de sustituir el destino.
+    resultado = info if info is not None else {}
+    with TemporaryDirectory(dir=Path(ruta).parent) as carpeta:
+        temporal = Path(carpeta) / "aviso.pdf"
+        _escribir_pdf(contenido_html, temporal, resultado, est, fecha, postal)
+        if resultado.get("postal_no_cabe"):
+            raise ValueError("No cabe la postal. Acorte el texto o elija «Sin postal».")
+        temporal.replace(ruta)
+
+
+def _escribir_pdf(contenido_html: str, ruta: str | Path, info: dict | None,
+                  est: E.Estilo | None, fecha: date | None, postal: str) -> None:
     printer = _nuevo_printer(ruta)
     painter = QPainter()
     if not painter.begin(printer):
@@ -301,7 +339,7 @@ def render_pdf_documento(contenido_html: str, ruta: str | Path,
         res = printer.resolution()
         page = printer.pageRect(QPrinter.DevicePixel)
         pintar_documento(painter, page.width(), page.height(), res, contenido_html,
-                         info=info, est=est, fecha=fecha)
+                         info=info, est=est, fecha=fecha, postal=postal)
     finally:
         painter.end()
 
@@ -313,7 +351,8 @@ def render_pdf(ctx: Contexto, plantilla: Plantilla, ruta: str | Path,
     titulo = render_titulo(ctx, plantilla)
     cuerpo_html = render_cuerpo(ctx, plantilla)
     contenido = html_como_editor(componer_documento(titulo, cuerpo_html, est), est)
-    render_pdf_documento(contenido, ruta, info=info, est=est, fecha=fecha_de(ctx))
+    render_pdf_documento(contenido, ruta, info=info, est=est, fecha=fecha_de(ctx),
+                         postal=ctx.postal)
 
 
 def render_pdf_plantilla_texto(ctx: Contexto, titulo_tpl: str, cuerpo_tpl: str,
@@ -331,7 +370,8 @@ def render_pdf_plantilla_texto(ctx: Contexto, titulo_tpl: str, cuerpo_tpl: str,
     titulo = render_titulo_texto(ctx, titulo_tpl)
     cuerpo_html = render_cuerpo_texto(ctx, cuerpo_tpl)
     contenido = html_como_editor(componer_documento(titulo, cuerpo_html, est), est)
-    render_pdf_documento(contenido, ruta, info=info, est=est, fecha=fecha_de(ctx))
+    render_pdf_documento(contenido, ruta, info=info, est=est, fecha=fecha_de(ctx),
+                         postal=ctx.postal)
 
 
 # ======================================================================

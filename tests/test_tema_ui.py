@@ -140,9 +140,14 @@ def test_notas_siempre_editables_y_formato_corporativo_visible(win):
 
 
 def test_recordatorio_fiscal_es_interno_y_visible(win):
+    # Fijar el periodo: la sugerencia automática de diciembre usa el cierre.
+    win._on_periodo_boton("1T")
     assert win.lbl_aviso_fecha.objectName() == "recordatorioInterno"
     assert "RECORDATORIO INTERNO" in win.lbl_aviso_fecha.text()
     assert "certificado digital" in win.lbl_aviso_fecha.text()
+    win._on_periodo_boton("4T")
+    assert "RECORDATORIO INTERNO" in win.lbl_aviso_fecha.text()
+    assert "Retenciones" in win.lbl_aviso_fecha.text()
 
 
 def test_parrafos_justificados_sin_justificar_las_listas():

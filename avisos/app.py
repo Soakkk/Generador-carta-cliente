@@ -20,6 +20,7 @@ from . import config
 from . import estilo as E
 from . import extras as X
 from . import history as H
+from . import postales
 from . import render as R
 from . import templates as T
 from . import updater as U
@@ -377,7 +378,16 @@ class MainWindow(QMainWindow):
         fila_fecha_carta.addWidget(self.date_carta, 1)
         ly_d.addRow(fecha_carta_widget)
 
-        self.chk_navidad = QCheckBox("Incluir felicitación navideña")
+        self.cmb_postal = ComboSinRueda()
+        self.cmb_postal.addItem("Sin postal", "")
+        for clave, postal in postales.CATALOGO.items():
+            self.cmb_postal.addItem(postal.nombre, clave)
+        _ajustar_desplegable(self.cmb_postal)
+        self.cmb_postal.setToolTip("Biblioteca de postales para el final de la circular")
+        self.cmb_postal.currentIndexChanged.connect(self._cambiar_postal)
+        ly_d.addRow("Postal:", self.cmb_postal)
+
+        self.chk_navidad = QCheckBox("Incluir felicitación navideña en texto")
         self.chk_navidad.stateChanged.connect(self._al_cambiar_datos)
         ly_d.addRow("", self.chk_navidad)
 
@@ -680,6 +690,7 @@ class MainWindow(QMainWindow):
             documentos=self._documentos_actuales(),
             documentos_extra=self._extras_marcados(),
             navidad=self.chk_navidad.isChecked(),
+            postal=self.cmb_postal.currentData(),
             notas=self.txt_notas.toPlainText(),
             con_fecha=self.chk_fecha_carta.isChecked(),
             fecha_carta=self._fecha_carta_elegida(),
@@ -706,10 +717,25 @@ class MainWindow(QMainWindow):
         self.spin_anio.blockSignals(False)
         self._actualizar_fecha_desde_periodo()
 
+    def _cambiar_postal(self) -> None:
+        if self.cmb_postal.currentData():
+            self.chk_navidad.setChecked(False)
+        self.chk_navidad.setVisible(self._plantilla_actual().usa_navidad
+                                    and not self.cmb_postal.currentData())
+        self._programar_preview()
+        self._programar_borrador()
+
+    def _restaurar_postal(self, clave: str, navidad: bool) -> None:
+        bloqueado = self.chk_navidad.blockSignals(True)
+        self.cmb_postal.setCurrentIndex(max(0, self.cmb_postal.findData(clave)))
+        self.chk_navidad.setChecked(navidad and not self.cmb_postal.currentData())
+        self.chk_navidad.blockSignals(bloqueado)
+        self._cambiar_postal()
+
     def _on_plantilla_cambia(self, forzar_docs: bool = True) -> None:
         p = self._plantilla_actual()
         self.lbl_grupo_plantilla.setText(p.grupo)
-        self.chk_navidad.setVisible(p.usa_navidad)
+        self._restaurar_postal("", False)
         if p.id == "cierre_anual":
             self._set_periodo("4T")
         elif p.id == "renta_arrend":
@@ -1104,6 +1130,7 @@ class MainWindow(QMainWindow):
             "documentos_estado": self._estado_documentos(),
             "extras": self._extras_etiquetas_marcadas(),
             "navidad": self.chk_navidad.isChecked(),
+            "postal": self.cmb_postal.currentData(),
             "notas_activas": bool(self.txt_notas.toPlainText().strip()),
             "notas": self.txt_notas.toPlainText(),
             "editor_html": self.editor.toHtml(),
@@ -1162,9 +1189,7 @@ class MainWindow(QMainWindow):
             for etiqueta in extras if isinstance(extras, list) else []:
                 if etiqueta in self._extra_buttons:
                     self._extra_buttons[etiqueta].setChecked(True)
-            bloqueado = self.chk_navidad.blockSignals(True)
-            self.chk_navidad.setChecked(bool(datos.get("navidad", False)))
-            self.chk_navidad.blockSignals(bloqueado)
+            self._restaurar_postal(str(datos.get("postal", "")), bool(datos.get("navidad")))
             bloqueado = self.txt_notas.blockSignals(True)
             self.txt_notas.setPlainText(str(datos.get("notas", "")))
             self.txt_notas.blockSignals(bloqueado)
@@ -1244,6 +1269,9 @@ class MainWindow(QMainWindow):
         if not texto:
             QMessageBox.warning(self, "Aviso vacío", "No hay texto para copiar.")
             return
+        postal = postales.CATALOGO.get(self.cmb_postal.currentData())
+        if postal:
+            texto += "\n\n" + postal.texto
         QApplication.clipboard().setText(texto)
         self._registrar_uso_plantilla()
         self._set_estado("Texto copiado. Ya puedes pegarlo en WhatsApp o correo.")
@@ -1257,13 +1285,18 @@ class MainWindow(QMainWindow):
         self._sincronizar_fecha_carta()
         html = self.editor.toHtml()
         fecha = self._fecha_en_carta()
+        postal = self.cmb_postal.currentData()
 
         def generador(dpi, info):
             return R.render_preview_documento(html, dpi=dpi, info=info, est=E.cargar(),
-                                              fecha=fecha)
+                                              fecha=fecha, postal=postal)
 
         info = self.preview.mostrar(generador)
         desborda = bool(info.get("desborda"))
+        self.lbl_desborda.setText(
+            "No cabe la postal. Acorta el texto o elige «Sin postal»."
+            if info.get("postal_no_cabe") else
+            "El texto no cabe en una sola página. Acórtalo o elimina documentación que no sea necesaria.")
         self.lbl_desborda.setVisible(desborda)
         if desborda:
             self._set_estado("El aviso ocupa más de una página", aviso=True)
@@ -1327,7 +1360,7 @@ class MainWindow(QMainWindow):
         info: dict = {}
         try:
             R.render_pdf_documento(self.editor.toHtml(), destino, info=info, est=E.cargar(),
-                                   fecha=R.fecha_de(ctx))
+                                   fecha=R.fecha_de(ctx), postal=ctx.postal)
         except Exception as e:
             logger.exception("Fallo al generar el PDF %s", destino)
             QMessageBox.critical(self, "Error", f"No se pudo generar el PDF:\n{e}")
@@ -1339,7 +1372,7 @@ class MainWindow(QMainWindow):
         H.registrar(
             plantilla.nombre, ctx.periodo_corto, ctx.anio, ctx.cliente, str(destino),
             plantilla_id=plantilla.id, documentos=ctx.documentos,
-            extras=self._extras_etiquetas_marcadas(), navidad=ctx.navidad,
+            extras=self._extras_etiquetas_marcadas(), navidad=ctx.navidad, postal=ctx.postal,
             notas=ctx.notas, titulo_tpl=titulo_tpl, cuerpo_tpl=cuerpo_tpl,
         )
         if C.asegurar_cliente(ctx.cliente, ctx.nif):
@@ -1481,7 +1514,7 @@ class MainWindow(QMainWindow):
         for etiqueta in entrada.extras:
             if etiqueta in self._extra_buttons:
                 self._extra_buttons[etiqueta].setChecked(True)
-        self.chk_navidad.setChecked(entrada.navidad)
+        self._restaurar_postal(entrada.postal, entrada.navidad)
         self.txt_notas.setPlainText(entrada.notas)
         self._actualizar_fecha_desde_periodo()
 

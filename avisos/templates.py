@@ -201,6 +201,7 @@ class Contexto:
     # otra fecha (fecha_carta; None -> la del dia en que se genera).
     con_fecha: bool = True
     fecha_carta: date | None = None
+    postal: str = ""
 
     @property
     def periodo_largo(self) -> str:
@@ -576,7 +577,7 @@ def _valores_cuerpo(ctx: Contexto) -> dict[str, str]:
     v["documentos"] = _documentos_html(ctx)
     v["notas"] = _notas_html(ctx.notas)
     v["felicitacion_navidad"] = (
-        html.escape(TEXTO_NAVIDAD_DEF, quote=False) if ctx.navidad else "")
+        html.escape(TEXTO_NAVIDAD_DEF, quote=False) if ctx.navidad and not ctx.postal else "")
     v["tabla_plazos"] = _tabla_plazos_html(ctx)
     return v
 

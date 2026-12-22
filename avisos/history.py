@@ -25,6 +25,7 @@ class Entrada:
     notas: str = ""
     titulo_tpl: str = ""
     cuerpo_tpl: str = ""
+    postal: str = ""
 
 
 def _ruta() -> Path:
@@ -39,7 +40,7 @@ def _entrada_valida(dato: object) -> bool:
         return False
     if not isinstance(dato.get("anio"), int) or isinstance(dato.get("anio"), bool):
         return False
-    for campo in ("plantilla_id", "notas", "titulo_tpl", "cuerpo_tpl"):
+    for campo in ("plantilla_id", "notas", "titulo_tpl", "cuerpo_tpl", "postal"):
         if campo in dato and not isinstance(dato[campo], str):
             return False
     for campo in ("documentos", "extras"):
@@ -86,7 +87,8 @@ def clientes_recientes(limite: int = 8) -> list[str]:
 def registrar(plantilla: str, periodo: str, anio: int, cliente: str, ruta: str,
               *, plantilla_id: str = "", documentos: list[str] | None = None,
               extras: list[str] | None = None, navidad: bool = False,
-              notas: str = "", titulo_tpl: str = "", cuerpo_tpl: str = "") -> None:
+              notas: str = "", titulo_tpl: str = "", cuerpo_tpl: str = "",
+              postal: str = "") -> None:
     """Registra un aviso y, cuando esta disponible, una instantanea reutilizable.
 
     Los argumentos nuevos son opcionales para poder seguir leyendo y creando
@@ -104,6 +106,7 @@ def registrar(plantilla: str, periodo: str, anio: int, cliente: str, ruta: str,
         documentos=list(documentos or []),
         extras=list(extras or []),
         navidad=bool(navidad),
+        postal=postal,
         notas=notas,
         titulo_tpl=titulo_tpl,
         cuerpo_tpl=cuerpo_tpl,

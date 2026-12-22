@@ -191,6 +191,7 @@ class LoteDialog(QDialog):
                 self._ctx_base.fecha_limite.isoformat() if self._ctx_base.fecha_limite else ""
             ),
             "navidad": self._ctx_base.navidad,
+            "postal": self._ctx_base.postal,
             "notas": self._ctx_base.notas,
             "con_fecha": self._ctx_base.con_fecha,
             "fecha_carta": (
@@ -237,6 +238,7 @@ class LoteDialog(QDialog):
             documentos_extra=documentos_extra,
             fecha_limite=fecha_limite,
             navidad=bool(cfg.get("navidad", False)),
+            postal=str(cfg.get("postal", "")),
             notas=str(cfg.get("notas", "")),
             con_fecha=bool(cfg.get("con_fecha", True)),
             fecha_carta=dia_carta,
@@ -346,7 +348,7 @@ class LoteDialog(QDialog):
                             self._plantilla.nombre, ctx.periodo_corto, ctx.anio,
                             item.nombre, str(ruta), plantilla_id=self._plantilla.id,
                             documentos=ctx.documentos, extras=self._extras_etiquetas,
-                            navidad=ctx.navidad, notas=ctx.notas,
+                            navidad=ctx.navidad, notas=ctx.notas, postal=ctx.postal,
                             titulo_tpl=self._documento_tpl[0], cuerpo_tpl=self._documento_tpl[1],
                         )
                         self._lote.marcar_historial(item.id)
